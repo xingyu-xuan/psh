@@ -1,0 +1,7 @@
+{
+  "backend": "ssh",
+  "host": "192.0.2.10",
+  "user": "ubuntu",
+  "key": "C:\\keys\\vm_key.pem",
+  "port": 9060
+}

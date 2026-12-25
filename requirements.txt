@@ -1,0 +1,2 @@
+# 只有 ssh 后端需要 paramiko；只用 local 后端时整个项目是纯标准库的
+paramiko>=3.4
