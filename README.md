@@ -407,10 +407,10 @@ python -m psh close                            # 停掉（前台的那种也可�
 - **会话被卡坏后不会自己恢复**：超时后标记迟到还能靠 `_settle_pending` 补上，但如果标记彻底丢了，`finish` 也救不回来，只能重开。`doctor` 的第三段就是用来发现这种状态的。
 - **进入子 shell 的命令会被误判为"已完成"**：`sudo -s`、`su`、`bash`、`ssh 另一台机` 这类命令会把后续 stdin 交给一个新 shell，我们排在后面的结束标记就被**新 shell** 读走执行了。于是 `run()` 立刻返回 `status=ok`，退出码是新 shell 的 `$?`（通常是 0），而不是那条命令的真实结果。实际效果是"会话的解释器换成了新 shell"——之后的命令都在新 shell 里执行（提权之后就是 root），但这一条记录是失真的。好在 `user` 字段是准的：`sudo -s` 那一条的 `user` 已经是 `root`，因为打标记的就是新 shell，可以据此判断到底切没切过去。
 - **静默成功的命令返回空输出**：为了让输出干净，启动时执行了 `export PS1=`、`stty -echo`，所以提示符和输入回显都不会出现在输出里。代价是像 `sudo -s` 这种"成功时不打印任何东西"的命令，`output` 是空字符串——不是丢了输出，是真的没有输出。好在记录里的 `user` / `cwd` 仍然会更新，可以拿它们当"命令确实执行了"的旁证。
-- **SSH 后端不做主机校验**：`ssh.py` 用的是 `AutoAddPolicy`，第一次连接就无条件接受对方的 host key，挡不住中间人。作业阶段够用，真要用应该改成读 `known_hosts` 校验。
-- **平台测试范围**：Windows（PowerShell 5.1 + cmd）**32 项全过**（`selftest.py` 可复跑）；Ubuntu 22.04 + bash + pty **23 项主用例全过**（2026-12-06 在远端实机跑的，用例表见项目报告）。macOS 没有实机验证，按 POSIX 同一条路径实现。
+- **SSH 后端不做主机校验**：`ssh.py` 用的是 `AutoAddPolicy`，第一次连接就无条件接受对方的 host key，挡不住中间人。演示/小规模使用够用，真要用应该改成读 `known_hosts` 校验。
+- **平台测试范围**：Windows（PowerShell 5.1 + cmd）**32 项全过**（`selftest.py` 可复跑）；Ubuntu 22.04 + bash + pty **23 项主用例全过**（2026-12-06 在实机跑的）。macOS 没有实机验证，按 POSIX 同一条路径实现。
 - **SSH 后端也在 Linux 上验过**：在 Ubuntu 上装 paramiko，用它连本机（`--ssh-host 127.0.0.1`）跑通了 sudo、多行/嵌套 heredoc、交互式（`start`/`send`/`finish`）、SFTP `put`/`get`、终端状态还原。所以"Linux 上跑 psh 再去连远端"这条路是通的。
-- **cmd 的非 ASCII 输入有问题**：实测 cmd 从管道读 stdin 时会把每个非 ASCII 字节换成一个 U+FFFD，中文命令传不进去（发 cp936 和发 UTF-8 都被吃掉，见报告里的记录）。ASCII 命令、输出里的中文都正常。所以在 cmd 方言下别发含中文的命令，需要中文就用 PowerShell 方言。
+- **cmd 的非 ASCII 输入有问题**：实测 cmd 从管道读 stdin 时会把每个非 ASCII 字节换成一个 U+FFFD，中文命令传不进去（发 cp936 和发 UTF-8 都被吃掉，见 `常见问题.md`）。ASCII 命令、输出里的中文都正常。所以在 cmd 方言下别发含中文的命令，需要中文就用 PowerShell 方言。
 - **cmd 的提示符会被改写**：为了把提示符从输出里切掉，启动时执行了 `prompt __PSH__$G`。命令里如果自己改 `prompt`，输出可能带杂物。
 - **Windows 下的引号**：PowerShell 5.1 把参数传给原生程序时，会把参数里成对的双引号删掉（所以 `run '$env:A="x"'` 到程序里已经变成 `$env:A=x`）。这属于 PowerShell 自身的行为，用 `run -` 从标准输入传命令可以完全避开。
 - **重定向输出跟随系统编码**：输出被重定向时，`psh` 用 Python 的默认编码（Windows 上是 cp936），这样 PowerShell 的 `| Select-String`、`ConvertFrom-Json` 能直接读；要 UTF-8 就设 `$env:PYTHONIOENCODING='utf-8'`。另外 PowerShell 自己的 `>` 写 UTF-16，要干净字节用 `cmd /c "... > out.txt"`。
@@ -423,7 +423,7 @@ python -m psh close                            # 停掉（前台的那种也可�
 ├─ README.md               本文件：安装、命令、限制
 ├─ SKILL.md                给 AI agent 的决策手册（什么时候用哪个命令）
 ├─ 常见问题.md              按症状查的踩坑记录
-├─ 项目报告.md              设计、实现说明、测试记录、AI 使用记录
+├─ LICENSE                 MIT 许可
 ├─ selftest.py             自测脚本，可复跑
 ├─ p.cmd                   短启动器（.\p 起会话）
 ├─ psh.remote.example.json 远端连接配置模板
